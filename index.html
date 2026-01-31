@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FlowState - ADHD专注伴侣</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ocean: {
+                            50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd', 
+                            300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9',
+                            600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e',
+                        },
+                        water: {
+                            50: '#ecfeff', 100: '#cffafe', 200: '#a5f3fc',
+                            300: '#67e8f9', 400: '#22d3ee', 500: '#06b6d4',
+                            600: '#0891b2', 700: '#0e7490',
+                        },
+                        sage: { 50: '#f6f7f6', 100: '#e3e7e3', 500: '#5c7360', 600: '#485a4b' },
+                        amber: { 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' },
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'breathe': 'breathe 4s ease-in-out infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                        'slide-up': 'slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
+                        'fade-in': 'fade-in 0.4s ease-out',
+                        'wave': 'wave 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        breathe: {
+                            '0%, 100%': { transform: 'scale(1)', opacity: '0.8' },
+                            '50%': { transform: 'scale(1.05)', opacity: '1' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-8px)' },
+                        },
+                        'slide-up': {
+                            '0%': { transform: 'translateY(100%)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        'fade-in': {
+                            '0%': { opacity: '0', transform: 'scale(0.95)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        },
+                        wave: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-5px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: linear-gradient(180deg, #f0f9ff 0%, #f6f7f6 50%, #e0f2fe 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #334155;
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 24px -4px rgba(14, 165, 233, 0.08);
+        }
+        
+        .ocean-gradient {
+            background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 50%, #0ea5e9 100%);
+        }
+        
+        .water-gradient {
+            background: linear-gradient(135deg, #0891b2 0%, #06b6d4 50%, #22d3ee 100%);
+        }
+        
+        .task-hover {
+            transition: all 0.3s ease;
+        }
+        .task-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -8px rgba(14, 165, 233, 0.25);
+        }
+        
+        .priority-urgent { border-left: 4px solid #ef4444; background: linear-gradient(90deg, rgba(239, 68, 68, 0.05) 0%, transparent 100%); }
+        .priority-high { border-left: 4px solid #f59e0b; background: linear-gradient(90deg, rgba(245, 158, 11, 0.05) 0%, transparent 100%); }
+        .priority-medium { border-left: 4px solid #0ea5e9; background: linear-gradient(90deg, rgba(14, 165, 233, 0.05) 0%, transparent 100%); }
+        .priority-low { border-left: 4px solid #10b981; background: linear-gradient(90deg, rgba(16, 185, 129, 0.05) 0%, transparent 100%); }
+        
+        .timeline-line {
+            background: linear-gradient(180deg, #7dd3fc 0%, #0ea5e9 100%);
+        }
+        
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .input-focus:focus {
+            box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+            border-color: #0ea5e9;
+        }
+        
+        .mood-tag {
+            transition: all 0.2s ease;
+        }
+        .mood-tag:hover {
+            transform: scale(1.05);
+        }
+        
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.5s ease;
+        }
+        
+        .focus-overlay {
+            background: linear-gradient(180deg, rgba(240, 249, 255, 0.98) 0%, rgba(246, 247, 246, 0.98) 100%);
+            backdrop-filter: blur(30px);
+        }
+        
+        .body-double-overlay {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- 背景装饰 -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute top-0 left-0 w-72 h-72 bg-ocean-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float"></div>
+        <div class="absolute top-40 right-0 w-64 h-64 bg-water-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float" style="animation-delay: 2s;"></div>
+        <div class="absolute bottom-0 left-20 w-96 h-96 bg-ocean-100 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float" style="animation-delay: 4s;"></div>
+    </div>
+
+    <!-- 顶部栏 -->
+    <div class="fixed top-0 left-0 right-0 z-50 glass px-4 py-3 shadow-sm">
+        <div class="flex justify-between items-center max-w-md mx-auto">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl ocean-gradient flex items-center justify-center text-white shadow-lg">
+                    <i class="fas fa-water text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-800 tracking-tight">FlowState</h1>
+                    <p class="text-xs text-slate-500" id="greeting">专注当下</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="showWaterSettings()" class="w-9 h-9 rounded-xl bg-water-50 flex items-center justify-center text-water-600 hover:bg-water-100 transition-colors relative">
+                    <i class="fas fa-tint text-sm"></i>
+                    <span id="water-badge" class="absolute -top-1 -right-1 w-4 h-4 bg-water-500 rounded-full text-white text-[10px] flex items-center justify-center hidden">0</span>
+                </button>
+                <button onclick="showStats()" class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-sage-100 hover:text-sage-600 transition-all">
+                    <i class="fas fa-chart-pie text-sm"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="relative z-10 mt-20 px-4 max-w-md mx-auto space-y-4">
+
+        <!-- 情绪/能量检查 -->
+        <div class="glass-card rounded-3xl p-5" id="energy-check">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-400 flex items-center justify-center text-white shadow-lg">
+                    <i class="fas fa-heart-pulse"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800">此刻状态</h3>
+                    <p class="text-xs text-slate-500">选择最符合的感受，获取建议</p>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-4 gap-2 mb-4">
+                <button onclick="setMood('anxious')" class="mood-tag p-3 rounded-xl bg-rose-50 text-rose-600 text-2xl hover:bg-rose-100 transition-all" title="焦虑紧张">😰</button>
+                <button onclick="setMood('tired')" class="mood-tag p-3 rounded-xl bg-slate-100 text-slate-600 text-2xl hover:bg-slate-200 transition-all" title="疲惫无力">😴</button>
+                <button onclick="setMood('scattered')" class="mood-tag p-3 rounded-xl bg-amber-50 text-amber-600 text-2xl hover:bg-amber-100 transition-all" title="思绪纷乱">🤯</button>
+                <button onclick="setMood('resistant')" class="mood-tag p-3 rounded-xl bg-blue-50 text-blue-600 text-2xl hover:bg-blue-100 transition-all" title="抗拒拖延">🙅</button>
+            </div>
+
+            <div id="mood-suggestion" class="hidden p-4 rounded-xl bg-slate-50 text-sm text-slate-600 leading-relaxed">
+                <!-- 动态建议 -->
+            </div>
+
+            <button onclick="startWithMood()" class="w-full mt-3 py-3 ocean-gradient text-white rounded-xl font-semibold shadow-lg opacity-50 cursor-not-allowed transition-all" id="start-btn" disabled>
+                选择状态后开始
+            </button>
+        </div>
+
+        <!-- 快速启动工具箱 -->
+        <div class="glass-card rounded-3xl p-5">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white shadow-lg">
+                    <i class="fas fa-rocket"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800">启动工具箱</h3>
+                    <p class="text-xs text-slate-500">降低阻力，轻松开始</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="startBodyDouble(25)" class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200 hover:border-amber-400 hover:bg-amber-100 transition-all text-left group">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-user-friends text-amber-600 text-lg group-hover:scale-110 transition-transform"></i>
+                        <span class="font-bold text-slate-700 text-sm">身体双倍</span>
+                    </div>
+                    <p class="text-[10px] text-slate-500">虚拟陪伴专注</p>
+                </button>
+
+                <button onclick="startTwoMinute()" class="p-4 rounded-2xl bg-ocean-50 border-2 border-ocean-200 hover:border-ocean-400 hover:bg-ocean-100 transition-all text-left group">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-play-circle text-ocean-600 text-lg group-hover:scale-110 transition-transform"></i>
+                        <span class="font-bold text-slate-700 text-sm">2分钟规则</span>
+                    </div>
+                    <p class="text-[10px] text-slate-500">只做2分钟</p>
+                </button>
+
+                <button onclick="startFocusMode(25)" class="p-4 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-slate-400 hover:bg-slate-100 transition-all text-left group">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-expand text-slate-600 text-lg group-hover:scale-110 transition-transform"></i>
+                        <span class="font-bold text-slate-700 text-sm">全屏专注</span>
+                    </div>
+                    <p class="text-[10px] text-slate-500">遮蔽干扰</p>
+                </button>
+
+                <button onclick="showBrainDump()" class="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 hover:border-rose-400 hover:bg-rose-100 transition-all text-left group">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-brain text-rose-600 text-lg group-hover:scale-110 transition-transform"></i>
+                        <span class="font-bold text-slate-700 text-sm">大脑倾倒</span>
+                    </div>
+                    <p class="text-[10px] text-slate-500">清空思绪</p>
+                </button>
+            </div>
+        </div>
+
+        <!-- 智能添加任务 -->
+        <div class="glass-card rounded-3xl p-5">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-ocean-400 to-ocean-600 flex items-center justify-center text-white shadow-lg">
+                    <i class="fas fa-magic"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800">添加任务</h3>
+                    <p class="text-xs text-slate-500">粘贴消息自动识别时间</p>
+                </div>
+            </div>
+            
+            <div class="space-y-3">
+                <div class="relative">
+                    <textarea 
+                        id="task-input" 
+                        placeholder="例如：周五下午3点前交方案、明天中午12点开会..."
+                        class="w-full p-4 bg-ocean-50/50 rounded-2xl border-2 border-ocean-100 focus:border-ocean-400 focus:outline-none input-focus resize-none text-sm text-slate-700 placeholder:text-slate-400 transition-all"
+                        rows="2"
+                    ></textarea>
+                    <button onclick="pasteFromClipboard()" class="absolute top-3 right-3 w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center text-ocean-500 hover:text-ocean-700 hover:shadow-md transition-all">
+                        <i class="fas fa-paste text-xs"></i>
+                    </button>
+                </div>
+                
+                <button onclick="parseTask()" class="w-full py-3 ocean-gradient text-white rounded-xl shadow-lg font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform">
+                    <i class="fas fa-sparkles"></i>
+                    <span>自动解析并添加</span>
+                </button>
+            </div>
+
+            <div id="parse-preview" class="hidden mt-3 p-3 bg-ocean-50 rounded-xl border border-ocean-200">
+                <div class="flex items-center gap-2 mb-1">
+                    <i class="fas fa-check-circle text-ocean-500 text-xs"></i>
+                    <span class="text-xs font-semibold text-ocean-700">识别结果</span>
+                </div>
+                <p id="parse-result" class="text-sm font-medium text-slate-700"></p>
+            </div>
+        </div>
+
+        <!-- 喝水提醒卡片 -->
+        <div class="glass-card rounded-3xl p-5 relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-water-200/30 to-transparent rounded-full -mr-10 -mt-10 blur-2xl"></div>
+            
+            <div class="flex items-center justify-between mb-4 relative z-10">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl water-gradient flex items-center justify-center text-white shadow-lg animate-wave">
+                        <i class="fas fa-tint text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-800">喝水提醒</h3>
+                        <p class="text-xs text-water-600 font-medium" id="water-status">保持专注需要水分</p>
+                    </div>
+                </div>
+                <button onclick="toggleWaterReminder()" id="water-toggle" class="w-12 h-7 rounded-full bg-slate-200 relative transition-colors duration-300">
+                    <div class="w-5 h-5 bg-white rounded-full shadow-md absolute top-1 left-1 transition-transform duration-300"></div>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-4 mb-4">
+                <div class="relative w-16 h-16 flex-shrink-0">
+                    <svg class="w-16 h-16 progress-ring" viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="28" fill="none" stroke="#e0f2fe" stroke-width="6"/>
+                        <circle id="water-progress" cx="32" cy="32" r="28" fill="none" stroke="url(#waterGradient)" stroke-width="6" 
+                            stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="176" class="progress-ring-circle"/>
+                        <defs>
+                            <linearGradient id="waterGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" style="stop-color:#06b6d4;stop-opacity:1" />
+                                <stop offset="100%" style="stop-color:#22d3ee;stop-opacity:1" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <span id="water-count" class="text-lg font-bold text-water-600">0</span>
+                    </div>
+                </div>
+                
+                <div class="flex-1">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs text-slate-600">目标: <span class="font-bold text-water-600">8杯</span></span>
+                        <span id="water-percent" class="text-xs font-bold text-water-500">0%</span>
+                    </div>
+                    <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="water-bar" class="h-full water-gradient rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-1" id="next-water-time">提醒已关闭</p>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="addWater(1)" class="flex-1 py-2 bg-water-50 hover:bg-water-100 text-water-700 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1">
+                    <i class="fas fa-plus text-xs"></i>
+                    喝一杯
+                </button>
+                <button onclick="snoozeWater()" class="px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl text-sm transition-colors">
+                    <i class="fas fa-clock"></i>
+                </button>
+                <button onclick="showWaterSettings()" class="px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl text-sm transition-colors">
+                    <i class="fas fa-cog"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 今日时间轴 -->
+        <div class="glass-card rounded-3xl p-5">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-ocean-100 flex items-center justify-center text-ocean-600">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-800">今日时间轴</h3>
+                        <p class="text-xs text-slate-500" id="task-summary">加载中...</p>
+                    </div>
+                </div>
+                <button onclick="autoSchedule()" class="px-3 py-1.5 bg-ocean-100 text-ocean-700 rounded-lg text-xs font-semibold hover:bg-ocean-200 transition-colors">
+                    自动规划
+                </button>
+            </div>
+            
+            <div id="timeline-container" class="space-y-2 max-h-64 overflow-y-auto hide-scrollbar relative">
+                <div class="absolute left-4 top-0 bottom-0 w-0.5 timeline-line rounded-full opacity-30"></div>
+            </div>
+        </div>
+
+        <!-- 优先级矩阵 -->
+        <div class="glass-card rounded-3xl p-5">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-600">
+                    <i class="fas fa-th-large"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800">优先级矩阵</h3>
+                    <p class="text-xs text-slate-500">点击完成任务</p>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2">
+                <div class="bg-red-50 p-3 rounded-xl border border-red-100">
+                    <div class="flex items-center gap-1.5 mb-2">
+                        <div class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></div>
+                        <span class="text-xs font-bold text-red-700">紧急重要</span>
+                    </div>
+                    <div id="urgent-important" class="space-y-1.5 min-h-[50px]"></div>
+                </div>
+                <div class="bg-blue-50 p-3 rounded-xl border border-blue-100">
+                    <div class="flex items-center gap-1.5 mb-2">
+                        <div class="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                        <span class="text-xs font-bold text-blue-700">重要不紧急</span>
+                    </div>
+                    <div id="important-not-urgent" class="space-y-1.5 min-h-[50px]"></div>
+                </div>
+                <div class="bg-amber-50 p-3 rounded-xl border border-amber-100">
+                    <div class="flex items-center gap-1.5 mb-2">
+                        <div class="w-1.5 h-1.5 rounded-full bg-amber-500"></div>
+                        <span class="text-xs font-bold text-amber-700">紧急不重要</span>
+                    </div>
+                    <div id="urgent-not-important" class="space-y-1.5 min-h-[50px]"></div>
+                </div>
+                <div class="bg-green-50 p-3 rounded-xl border border-green-100">
+                    <div class="flex items-center gap-1.5 mb-2">
+                        <div class="w-1.5 h-1.5 rounded-full bg-green-500"></div>
+                        <span class="text-xs font-bold text-green-700">不紧急不重要</span>
+                    </div>
+                    <div id="neither" class="space-y-1.5 min-h-[50px]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 即将截止 -->
+        <div class="glass-card rounded-3xl p-5 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600">
+                        <i class="fas fa-hourglass-half"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-800">即将截止</h3>
+                        <p class="text-xs text-slate-500">未来7天内</p>
+                    </div>
+                </div>
+                <span id="ddl-count" class="bg-rose-100 text-rose-600 text-xs px-2.5 py-1 rounded-full font-bold">0</span>
+            </div>
+            
+            <div id="ddl-list" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <div class="fixed bottom-0 left-0 right-0 glass border-t border-white/50 px-6 py-3 pb-6 z-40">
+        <div class="flex justify-around items-center max-w-md mx-auto">
+            <button onclick="switchTab('today')" class="flex flex-col items-center gap-1 text-ocean-600">
+                <i class="fas fa-home text-xl"></i>
+                <span class="text-[10px] font-medium">今日</span>
+            </button>
+            <button onclick="showAddTaskModal()" class="flex flex-col items-center -mt-6">
+                <div class="w-14 h-14 ocean-gradient rounded-full flex items-center justify-center text-white shadow-xl border-4 border-white active:scale-95 transition-transform">
+                    <i class="fas fa-plus text-xl"></i>
+                </div>
+            </button>
+            <button onclick="showStats()" class="flex flex-col items-center gap-1 text-slate-400 hover:text-sage-600 transition-colors">
+                <i class="fas fa-user text-xl"></i>
+                <span class="text-[10px] font-medium">我的</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 专注模式遮罩 -->
+    <div id="focus-overlay" class="fixed inset-0 z-50 focus-overlay hidden flex flex-col items-center justify-center p-6">
+        <div class="max-w-md w-full text-center">
+            <div class="mb-8">
+                <div class="w-28 h-28 mx-auto mb-6 relative">
+                    <div class="absolute inset-0 bg-ocean-400 rounded-full opacity-20 animate-[breathe_4s_ease-in-out_infinite]"></div>
+                    <div class="absolute inset-4 bg-ocean-300 rounded-full opacity-30 animate-[breathe_4s_ease-in-out_infinite_0.5s]"></div>
+                    <div class="absolute inset-8 bg-ocean-500 rounded-full flex items-center justify-center text-white text-2xl shadow-2xl">
+                        <i class="fas fa-spa"></i>
+                    </div>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">专注中</h2>
+                <p class="text-4xl font-mono font-bold text-ocean-600 mb-2" id="focus-timer">25:00</p>
+                <p class="text-sm text-slate-500" id="focus-task-display">当前任务</p>
+            </div>
+
+            <div class="space-y-3">
+                <button onclick="completeFocus()" class="w-full py-3.5 bg-emerald-500 text-white rounded-2xl font-bold shadow-lg hover:bg-emerald-600 transition-colors">
+                    <i class="fas fa-check mr-2"></i>完成了
+                </button>
+                <button onclick="exitFocus()" class="w-full py-3 bg-slate-200 text-slate-600 rounded-2xl font-semibold hover:bg-slate-300 transition-colors">
+                    退出专注
+                </button>
+            </div>
+
+            <div class="mt-8 p-4 bg-white/60 rounded-2xl">
+                <p class="text-sm text-slate-600 italic" id="focus-tip">"不需要完美，只需要开始。"</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 身体双倍模式 -->
+    <div id="body-double-overlay" class="fixed inset-0 z-50 body-double-overlay hidden flex flex-col">
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-white">
+            <div class="w-20 h-20 rounded-full bg-amber-500 flex items-center justify-center text-3xl mb-6 animate-pulse">
+                <i class="fas fa-user-friends"></i>
+            </div>
+            <h2 class="text-xl font-bold mb-2">身体双倍进行中</h2>
+            <p class="text-slate-400 text-sm mb-8">有人陪着你，只管开始就好</p>
+            
+            <div class="text-5xl font-mono font-bold mb-8 tracking-wider" id="body-double-timer">25:00</div>
+            
+            <div class="w-full max-w-xs space-y-3">
+                <button onclick="completeBodyDouble()" class="w-full py-3.5 bg-emerald-500 rounded-2xl font-bold hover:bg-emerald-600 transition-colors">
+                    完成本节
+                </button>
+                <button onclick="exitBodyDouble()" class="w-full py-3 bg-slate-700 rounded-2xl font-semibold hover:bg-slate-600 transition-colors">
+                    提前结束
+                </button>
+            </div>
+        </div>
+        <div class="p-4 bg-slate-800/50 text-center">
+            <p class="text-xs text-slate-400">提示：可以打开视频或直播，让背景有人声陪伴</p>
+        </div>
+    </div>
+
+    <!-- 2分钟规则 -->
+    <div id="two-minute-overlay" class="fixed inset-0 z-50 bg-ocean-600 hidden flex flex-col items-center justify-center p-6 text-white">
+        <div class="text-center max-w-sm">
+            <div class="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-6">
+                <i class="fas fa-play text-2xl"></i>
+            </div>
+            <p class="text-lg mb-2 opacity-90">只做2分钟，随时可以停</p>
+            <div class="text-6xl font-mono font-bold mb-6" id="two-minute-display">02:00</div>
+            <p class="text-base mb-8 opacity-80" id="two-minute-task-name">任务名称</p>
+            
+            <div class="space-y-3">
+                <button onclick="continueAfterTwo()" class="w-full py-3.5 bg-white text-ocean-600 rounded-2xl font-bold shadow-lg hover:bg-slate-100 transition-colors">
+                    想继续就做下去
+                </button>
+                <button onclick="stopTwoMinute()" class="w-full py-3 bg-ocean-700 text-white rounded-2xl font-semibold hover:bg-ocean-800 transition-colors">
+                    2分钟到了，停止
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 大脑倾倒 -->
+    <div id="brain-dump-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeBrainDump()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl p-6 animate-slide-up max-w-md mx-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-slate-800">大脑倾倒</h3>
+                <button onclick="closeBrainDump()" class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-600 mb-4">把所有占用大脑内存的事都写下来，不需要整理，只是倾倒。</p>
+            <textarea id="brain-dump-content" class="w-full h-40 p-4 bg-slate-50 rounded-2xl border-2 border-slate-200 focus:border-rose-400 focus:outline-none resize-none text-sm mb-4" placeholder="我现在在想..."></textarea>
+            <button onclick="saveBrainDump()" class="w-full py-3.5 bg-rose-500 text-white rounded-2xl font-bold shadow-lg">倾倒完毕，清空大脑</button>
+        </div>
+    </div>
+
+    <!-- 喝水提醒弹窗 -->
+    <div id="water-reminder-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+        <div class="bg-white rounded-3xl p-8 w-full max-w-sm relative animate-fade-in shadow-2xl text-center">
+            <div class="w-20 h-20 water-gradient rounded-full flex items-center justify-center mx-auto mb-5 text-white text-3xl shadow-xl animate-wave">
+                <i class="fas fa-tint"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2">该喝水啦！</h3>
+            <p class="text-slate-600 mb-2">保持水分充足，大脑才能更专注</p>
+            <div class="text-3xl font-bold text-water-500 mb-6" id="water-reminder-amount">200ml</div>
+            
+            <div class="space-y-3">
+                <button onclick="drinkWaterNow()" class="w-full py-3.5 water-gradient text-white rounded-2xl font-bold shadow-lg active:scale-[0.98] transition-transform">
+                    <i class="fas fa-check-circle mr-2"></i>我喝完了
+                </button>
+                <button onclick="snoozeWaterReminder()" class="w-full py-3 bg-slate-100 text-slate-600 rounded-2xl font-semibold hover:bg-slate-200 transition-colors">
+                    <i class="fas fa-clock mr-2"></i>稍后提醒 (10分钟)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 喝水设置 -->
+    <div id="water-settings-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeWaterSettings()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl p-6 animate-slide-up max-w-md mx-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-slate-800">喝水设置</h3>
+                <button onclick="closeWaterSettings()" class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">提醒间隔</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="setWaterInterval(30)" class="water-interval-btn py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold" data-interval="30">30分</button>
+                        <button onclick="setWaterInterval(45)" class="water-interval-btn py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold" data-interval="45">45分</button>
+                        <button onclick="setWaterInterval(60)" class="water-interval-btn py-2.5 rounded-xl water-gradient text-white text-sm font-semibold shadow-lg" data-interval="60">1小时</button>
+                        <button onclick="setWaterInterval(90)" class="water-interval-btn py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold" data-interval="90">1.5小时</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">每日目标 (杯)</label>
+                    <div class="flex items-center gap-4">
+                        <input type="range" id="water-goal-slider" min="4" max="12" value="8" class="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-water-500" oninput="updateWaterGoal(this.value)">
+                        <span id="water-goal-display" class="text-2xl font-bold text-water-600 w-10 text-center">8</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">每杯容量</label>
+                    <div class="flex gap-2">
+                        <button onclick="setWaterAmount(150)" class="water-amount-btn flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold" data-amount="150">150ml</button>
+                        <button onclick="setWaterAmount(200)" class="water-amount-btn flex-1 py-2.5 rounded-xl water-gradient text-white text-sm font-semibold shadow-lg" data-amount="200">200ml</button>
+                        <button onclick="setWaterAmount(250)" class="water-amount-btn flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold" data-amount="250">250ml</button>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-slate-50 rounded-2xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="font-semibold text-slate-700 text-sm">静音时段</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <input type="time" id="water-quiet-start" value="22:00" class="flex-1 p-2 bg-white rounded-lg border border-slate-200 text-sm text-center">
+                        <span class="text-slate-400">至</span>
+                        <input type="time" id="water-quiet-end" value="08:00" class="flex-1 p-2 bg-white rounded-lg border border-slate-200 text-sm text-center">
+                    </div>
+                </div>
+
+                <button onclick="saveWaterSettings()" class="w-full py-3.5 water-gradient text-white rounded-2xl font-bold shadow-lg">保存设置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加任务弹窗 -->
+    <div id="add-task-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeAddTaskModal()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl p-6 animate-slide-up max-w-md mx-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-slate-800">新任务</h3>
+                <button onclick="closeAddTaskModal()" class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <form id="task-form" onsubmit="saveTask(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">任务内容</label>
+                    <input type="text" id="modal-task-title" required class="w-full p-4 bg-slate-50 rounded-xl border-2 border-slate-200 focus:border-ocean-400 focus:outline-none input-focus text-slate-700" placeholder="输入任务名称...">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">截止时间</label>
+                        <input type="datetime-local" id="modal-task-time" required class="w-full p-3 bg-slate-50 rounded-xl border-2 border-slate-200 focus:border-ocean-400 focus:outline-none text-sm text-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">预计时长</label>
+                        <select id="modal-task-duration" class="w-full p-3 bg-slate-50 rounded-xl border-2 border-slate-200 focus:border-ocean-400 focus:outline-none text-sm text-slate-700">
+                            <option value="15">15分钟</option>
+                            <option value="30">30分钟</option>
+                            <option value="60" selected>1小时</option>
+                            <option value="120">2小时</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-2 uppercase">优先级</label>
+                    <div class="flex gap-2">
+                        <label class="flex-1 cursor-pointer">
+                            <input type="radio" name="priority" value="urgent" class="hidden peer">
+                            <div class="peer-checked:bg-red-500 peer-checked:text-white bg-slate-100 text-slate-600 py-3 rounded-xl text-center text-sm font-semibold transition-all">紧急</div>
+                        </label>
+                        <label class="flex-1 cursor-pointer">
+                            <input type="radio" name="priority" value="high" checked class="hidden peer">
+                            <div class="peer-checked:bg-ocean-500 peer-checked:text-white bg-slate-100 text-slate-600 py-3 rounded-xl text-center text-sm font-semibold transition-all">重要</div>
+                        </label>
+                        <label class="flex-1 cursor-pointer">
+                            <input type="radio" name="priority" value="medium" class="hidden peer">
+                            <div class="peer-checked:bg-amber-500 peer-checked:text-white bg-slate-100 text-slate-600 py-3 rounded-xl text-center text-sm font-semibold transition-all">一般</div>
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-4 ocean-gradient text-white rounded-2xl font-bold shadow-lg mt-4">保存任务</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 统计页面 -->
+    <div id="stats-page" class="fixed inset-0 z-40 bg-slate-50 hidden overflow-y-auto">
+        <div class="max-w-md mx-auto p-4 pt-20 pb-24">
+            <div class="flex items-center gap-3 mb-6">
+                <button onclick="closeStats()" class="w-10 h-10 rounded-xl bg-white shadow flex items-center justify-center text-slate-600">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <h2 class="text-xl font-bold text-slate-800">数据统计</h2>
+            </div>
+            
+            <div class="glass-card rounded-3xl p-6 mb-4 text-center">
+                <div class="text-5xl font-bold text-gradient mb-2" id="completion-rate">0%</div>
+                <p class="text-slate-500 text-sm">今日完成率</p>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="glass-card rounded-2xl p-4 text-center">
+                    <div class="text-2xl font-bold text-ocean-600" id="completed-count">0</div>
+                    <p class="text-xs text-slate-500 mt-1">已完成任务</p>
+                </div>
+                <div class="glass-card rounded-2xl p-4 text-center">
+                    <div class="text-2xl font-bold text-water-600" id="water-total">0</div>
+                    <p class="text-xs text-slate-500 mt-1">今日喝水 (杯)</p>
+                </div>
+            </div>
+
+            <div class="glass-card rounded-3xl p-6">
+                <h3 class="font-bold text-slate-800 mb-4">本周喝水记录</h3>
+                <div class="flex items-end justify-between h-32 gap-2" id="water-weekly-chart">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 数据存储 ====================
+        let tasks = JSON.parse(localStorage.getItem('flowstate_tasks')) || [];
+        let waterData = JSON.parse(localStorage.getItem('flowstate_water')) || {
+            enabled: false, count: 0, goal: 8, amount: 200, interval: 60,
+            lastDrink: null, nextReminder: null, quietStart: '22:00', quietEnd: '08:00', history: {}
+        };
+        let currentMood = null;
+        let focusTimer = null, bodyDoubleTimer = null, twoMinuteTimer = null;
+        let tempWaterSettings = { ...waterData };
+
+        // 情绪建议
+        const moodSuggestions = {
+            anxious: { text: "感到焦虑时，试试'5-4-3-2-1' grounding技巧：说出5个看到的、4个触摸到的、3个听到的、2个闻到的、1个尝到的。", action: "先做3次深呼吸，再开始第一个2分钟。", color: "rose" },
+            tired: { text: "疲惫是正常的，ADHD大脑容易累。试试'身体双倍'模式，让虚拟陪伴给你能量。", action: "建议开启身体双倍模式，降低启动阻力。", color: "slate" },
+            scattered: { text: "思绪纷乱时，先花2分钟把脑中所有想法写下来（大脑倾倒），然后选择最重要的一件开始。", action: "先进行大脑倾倒，清空思绪。", color: "amber" },
+            resistant: { text: "抗拒感很强时，告诉自己'我只做2分钟'。2分钟后允许自己停止，但通常你会想继续。", action: "使用2分钟规则，降低心理门槛。", color: "blue" }
+        };
+
+        const focusTips = ["不需要完美，只需要开始。", "走神是正常的，温柔地把注意力带回来。", "你已经做得很好了。", "完成比完美更重要。", "每一次微小的开始都是胜利。"];
+
+        // ==================== 初始化 ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            updateDate();
+            initWater();
+            renderAll();
+            checkReminders();
+            setInterval(checkReminders, 60000);
+            setInterval(checkWaterReminder, 60000);
+            
+            const defaultTime = new Date(Date.now() + 3600000);
+            document.getElementById('modal-task-time').value = defaultTime.toISOString().slice(0, 16);
+        });
+
+        function updateDate() {
+            const now = new Date();
+            const options = { month: 'long', day: 'numeric', weekday: 'long' };
+            const dateStr = now.toLocaleDateString('zh-CN', options);
+            document.getElementById('greeting').textContent = dateStr;
+        }
+
+        // ==================== 情绪/启动辅助 ====================
+        function setMood(mood) {
+            currentMood = mood;
+            document.querySelectorAll('.mood-tag').forEach(btn => {
+                btn.style.opacity = '0.5';
+                btn.classList.remove('ring-2', 'ring-offset-2');
+            });
+            event.target.style.opacity = '1';
+            event.target.classList.add('ring-2', 'ring-offset-2', `ring-${moodSuggestions[mood].color}-400`);
+            
+            const data = moodSuggestions[mood];
+            const div = document.getElementById('mood-suggestion');
+            div.className = `p-4 rounded-xl bg-${data.color}-50 text-sm text-${data.color}-700 leading-relaxed animate-fade-in`;
+            div.innerHTML = `<p class="mb-2">${data.text}</p><p class="font-semibold text-xs uppercase opacity-70">建议行动</p><p class="font-medium">${data.action}</p>`;
+            div.classList.remove('hidden');
+            
+            const btn = document.getElementById('start-btn');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            btn.textContent = '根据状态开始';
+        }
+
+        function startWithMood() {
+            const actions = { anxious: () => startTwoMinute(), tired: () => startBodyDouble(25), scattered: () => showBrainDump(), resistant: () => startTwoMinute() };
+            actions[currentMood]();
+        }
+
+        function startTwoMinute() {
+            document.getElementById('two-minute-overlay').classList.remove('hidden');
+            let timeLeft = 120;
+            updateTwoMinuteDisplay(timeLeft);
+            twoMinuteTimer = setInterval(() => {
+                timeLeft--;
+                updateTwoMinuteDisplay(timeLeft);
+                if (timeLeft <= 0) stopTwoMinute();
+            }, 1000);
+        }
+
+        function updateTwoMinuteDisplay(seconds) {
+            const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const secs = (seconds % 60).toString().padStart(2, '0');
+            document.getElementById('two-minute-display').textContent = `${mins}:${secs}`;
+        }
+
+        function continueAfterTwo() {
+            clearInterval(twoMinuteTimer);
+            document.getElementById('two-minute-overlay').classList.add('hidden');
+            startFocusMode(25);
+        }
+
+        function stopTwoMinute() {
+            clearInterval(twoMinuteTimer);
+            document.getElementById('two-minute-overlay').classList.add('hidden');
+            showToast('✓ 完成了2分钟，已经很棒了！');
+        }
+
+        function startBodyDouble(minutes) {
+            document.getElementById('body-double-overlay').classList.remove('hidden');
+            let timeLeft = minutes * 60;
+            updateBodyDoubleDisplay(timeLeft);
+            bodyDoubleTimer = setInterval(() => {
+                timeLeft--;
+                updateBodyDoubleDisplay(timeLeft);
+                if (timeLeft <= 0) completeBodyDouble();
+            }, 1000);
+        }
+
+        function updateBodyDoubleDisplay(seconds) {
+            const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const secs = (seconds % 60).toString().padStart(2, '0');
+            document.getElementById('body-double-timer').textContent = `${mins}:${secs}`;
+        }
+
+        function completeBodyDouble() {
+            clearInterval(bodyDoubleTimer);
+            document.getElementById('body-double-overlay').classList.add('hidden');
+            showToast('🎉 完成了！休息5分钟吧');
+        }
+
+        function exitBodyDouble() {
+            if (confirm('确定要提前结束吗？')) {
+                clearInterval(bodyDoubleTimer);
+                document.getElementById('body-double-overlay').classList.add('hidden');
+            }
+        }
+
+        function startFocusMode(minutes = 25) {
+            document.getElementById('focus-overlay').classList.remove('hidden');
+            let timeLeft = minutes * 60;
+            updateFocusDisplay(timeLeft);
+            document.getElementById('focus-tip').textContent = focusTips[Math.floor(Math.random() * focusTips.length)];
+            focusTimer = setInterval(() => {
+                timeLeft--;
+                updateFocusDisplay(timeLeft);
+                if (timeLeft <= 0) completeFocus();
+            }, 1000);
+        }
+
+        function updateFocusDisplay(seconds) {
+            const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const secs = (seconds % 60).toString().padStart(2, '0');
+            document.getElementById('focus-timer').textContent = `${mins}:${secs}`;
+        }
+
+        function completeFocus() {
+            clearInterval(focusTimer);
+            document.getElementById('focus-overlay').classList.add('hidden');
+            showToast('🎉 专注完成！你做到了');
+        }
+
+        function exitFocus() {
+            if (confirm('确定要退出专注模式吗？')) {
+                clearInterval(focusTimer);
+                document.getElementById('focus-overlay').classList.add('hidden');
+            }
+        }
+
+        function showBrainDump() {
+            document.getElementById('brain-dump-modal').classList.remove('hidden');
+        }
+
+        function closeBrainDump() {
+            document.getElementById('brain-dump-modal').classList.add('hidden');
+        }
+
+        function saveBrainDump() {
+            const content = document.getElementById('brain-dump-content').value;
+            if (content.trim()) {
+                // 可以保存到本地存储
+                showToast('✓ 大脑已清空，现在开始专注吧');
+            }
+            closeBrainDump();
+        }
+
+        // ==================== 任务管理（原有功能）====================
+        function parseTask() {
+            const input = document.getElementById('task-input').value.trim();
+            if (!input) return;
+
+            const timePatterns = [
+                { regex: /(今天|今日)[\s,，]*(\d{1,2})[:点](\d{0,2})/, handler: (m) => getTodayAt(m[2], m[3] || 0) },
+                { regex: /(明天|明日)[\s,，]*(\d{1,2})[:点](\d{0,2})/, handler: (m) => getTomorrowAt(m[2], m[3] || 0) },
+                { regex: /(后天)[\s,，]*(\d{1,2})[:点](\d{0,2})/, handler: (m) => getDayAfterTomorrowAt(m[2], m[3] || 0) },
+                { regex: /(周一|周二|周三|周四|周五|周六|周日)[\s,，]*(\d{1,2})[:点]/, handler: (m) => getWeekdayAt(m[1], m[2]) },
+                { regex: /(\d{1,2})月(\d{1,2})[日号][\s,，]*(\d{1,2})[:点]/, handler: (m) => getDateAt(m[1], m[2], m[3]) },
+                { regex: /(\d{1,2})[:点](\d{0,2})/, handler: (m) => getTodayAt(m[1], m[2] || 0, true) }
+            ];
+
+            let parsedTime = null, cleanTitle = input;
+            for (const pattern of timePatterns) {
+                const match = input.match(pattern.regex);
+                if (match) {
+                    parsedTime = pattern.handler(match);
+                    cleanTitle = input.replace(match[0], '').trim();
+                    break;
+                }
+            }
+            if (!parsedTime) parsedTime = getTodayAt(18, 0);
+            
+            cleanTitle = cleanTitle.replace(/^(前|之前|以前|内|之内)\s*/, '').replace(/(交|发|给|提交|完成)\s*$/, '').replace(/[""]/g, '').trim();
+            if (!cleanTitle) cleanTitle = '未命名任务';
+
+            const preview = document.getElementById('parse-preview');
+            document.getElementById('parse-result').textContent = `${cleanTitle} · ${formatDate(parsedTime)}`;
+            preview.classList.remove('hidden');
+
+            setTimeout(() => {
+                addTask(cleanTitle, parsedTime, detectPriority(input));
+                document.getElementById('task-input').value = '';
+                preview.classList.add('hidden');
+                showToast('✨ 任务已添加');
+            }, 600);
+        }
+
+        function getTodayAt(hour, minute, checkPast = false) {
+            const d = new Date();
+            d.setHours(parseInt(hour), parseInt(minute), 0);
+            if (checkPast && d < new Date()) d.setDate(d.getDate() + 1);
+            return d;
+        }
+
+        function getTomorrowAt(hour, minute) {
+            const d = getTodayAt(hour, minute);
+            d.setDate(d.getDate() + 1);
+            return d;
+        }
+
+        function getDayAfterTomorrowAt(hour, minute) {
+            const d = getTodayAt(hour, minute);
+            d.setDate(d.getDate() + 2);
+            return d;
+        }
+
+        function getWeekdayAt(weekday, hour) {
+            const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+            const targetDay = weekdays.indexOf(weekday);
+            const d = new Date();
+            const currentDay = d.getDay();
+            let diff = targetDay - currentDay;
+            if (diff <= 0) diff += 7;
+            d.setDate(d.getDate() + diff);
+            d.setHours(parseInt(hour), 0, 0);
+            return d;
+        }
+
+        function getDateAt(month, day, hour) {
+            const d = new Date();
+            d.setMonth(parseInt(month) - 1, parseInt(day));
+            d.setHours(parseInt(hour), 0, 0);
+            if (d < new Date()) d.setFullYear(d.getFullYear() + 1);
+            return d;
+        }
+
+        function detectPriority(text) {
+            const urgentWords = ['紧急', '马上', '立刻', '立即', 'asap', '急', 'deadline', '截止', '必须'];
+            const highWords = ['重要', '务必', '一定', '别忘', '记得', '关键'];
+            const lower = text.toLowerCase();
+            if (urgentWords.some(w => lower.includes(w))) return 'urgent';
+            if (highWords.some(w => lower.includes(w))) return 'high';
+            return 'medium';
+        }
+
+        function addTask(title, deadline, priority = 'medium', duration = 60) {
+            const task = {
+                id: Date.now(),
+                title,
+                deadline: deadline.toISOString(),
+                priority,
+                duration: parseInt(duration),
+                completed: false,
+                createdAt: new Date().toISOString()
+            };
+            tasks.push(task);
+            saveTasks();
+            renderAll();
+        }
+
+        function saveTask(e) {
+            e.preventDefault();
+            const title = document.getElementById('modal-task-title').value;
+            const time = document.getElementById('modal-task-time').value;
+            const duration = document.getElementById('modal-task-duration').value;
+            const priority = document.querySelector('input[name="priority"]:checked').value;
+            
+            if (!title || !time) return;
+            
+            addTask(title, new Date(time), priority, duration);
+            closeAddTaskModal();
+            showToast('🎉 任务保存成功');
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timeline-container');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            const todayTasks = tasks.filter(t => {
+                const d = new Date(t.deadline);
+                return d >= today && d < new Date(today.getTime() + 24 * 60 * 60 * 1000) && !t.completed;
+            }).sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+
+            document.getElementById('task-summary').textContent = todayTasks.length === 0 ? '今天没有安排' : `今天还有 ${todayTasks.length} 个任务`;
+
+            if (todayTasks.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-slate-400 relative z-10"><i class="fas fa-mug-hot text-3xl mb-2"></i><p class="text-sm">今天还没有安排任务</p></div>';
+                return;
+            }
+
+            let html = '';
+            todayTasks.forEach((task, index) => {
+                const taskTime = new Date(task.deadline);
+                const hours = taskTime.getHours().toString().padStart(2, '0');
+                const minutes = taskTime.getMinutes().toString().padStart(2, '0');
+                const isOverdue = new Date() > taskTime;
+                const priorityClass = `priority-${task.priority}`;
+                
+                html += `
+                    <div class="flex items-center gap-3 py-1 group relative z-10" onclick="completeTask(${task.id})">
+                        <div class="w-8 text-xs font-mono text-right ${isOverdue ? 'text-rose-500 font-bold' : 'text-slate-500'}">${hours}:${minutes}</div>
+                        <div class="flex-1 p-3 rounded-xl border border-slate-100 ${priorityClass} bg-white task-hover cursor-pointer">
+                            <div class="flex justify-between items-start">
+                                <div class="flex-1">
+                                    <p class="font-semibold text-slate-700 text-sm truncate">${task.title}</p>
+                                    <p class="text-[10px] text-slate-400 mt-0.5">${getTimeRemaining(taskTime)}</p>
+                                </div>
+                                <button onclick="event.stopPropagation(); deleteTask(${task.id})" class="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 p-1">
+                                    <i class="fas fa-trash-alt text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderMatrix() {
+            const pending = tasks.filter(t => !t.completed);
+            const quadrants = {
+                'urgent-important': pending.filter(t => t.priority === 'urgent'),
+                'important-not-urgent': pending.filter(t => t.priority === 'high'),
+                'urgent-not-important': pending.filter(t => t.priority === 'medium'),
+                'neither': pending.filter(t => t.priority === 'low')
+            };
+
+            Object.entries(quadrants).forEach(([id, list]) => {
+                const container = document.getElementById(id);
+                if (list.length === 0) {
+                    container.innerHTML = '<span class="text-slate-300 text-xs italic">暂无</span>';
+                    return;
+                }
+                container.innerHTML = list.slice(0, 2).map(t => `
+                    <div class="bg-white/80 p-2 rounded-lg text-xs shadow-sm cursor-pointer" onclick="completeTask(${t.id})">
+                        <div class="font-medium text-slate-700 truncate">${t.title}</div>
+                    </div>
+                `).join('') + (list.length > 2 ? `<div class="text-[10px] text-slate-400">+${list.length - 2}</div>` : '');
+            });
+        }
+
+        function renderDDL() {
+            const container = document.getElementById('ddl-list');
+            const now = new Date();
+            
+            const upcoming = tasks.filter(t => {
+                if (t.completed) return false;
+                const d = new Date(t.deadline);
+                const diff = d - now;
+                return diff > -24 * 60 * 60 * 1000 && diff < 7 * 24 * 60 * 60 * 1000;
+            }).sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+
+            document.getElementById('ddl-count').textContent = upcoming.length;
+
+            if (upcoming.length === 0) {
+                container.innerHTML = '<div class="text-center py-6 text-slate-400"><i class="fas fa-check-circle text-2xl mb-2 text-emerald-400"></i><p class="text-sm">未来7天没有截止任务</p></div>';
+                return;
+            }
+
+            container.innerHTML = upcoming.map(task => {
+                const d = new Date(task.deadline);
+                const diff = d - now;
+                const hours = Math.floor(diff / 3600000);
+                const days = Math.floor(hours / 24);
+                
+                let urgency = {};
+                if (hours < 0) urgency = { text: '已逾期', class: 'bg-rose-100 text-rose-600', icon: 'fa-exclamation-circle' };
+                else if (hours < 24) urgency = { text: `${hours}小时后`, class: 'bg-rose-50 text-rose-500', icon: 'fa-clock' };
+                else if (days <= 3) urgency = { text: `${days}天后`, class: 'bg-amber-50 text-amber-500', icon: 'fa-calendar-day' };
+                else urgency = { text: `${days}天后`, class: 'bg-ocean-50 text-ocean-500', icon: 'fa-calendar' };
+
+                return `
+                    <div class="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-100 task-hover cursor-pointer" onclick="completeTask(${task.id})">
+                        <div class="w-10 h-10 rounded-lg ${urgency.class} flex items-center justify-center flex-shrink-0 text-xs">
+                            <i class="fas ${urgency.icon}"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-semibold text-slate-700 text-sm truncate">${task.title}</p>
+                            <p class="text-[10px] text-slate-400">${formatDate(d)}</p>
+                        </div>
+                        <span class="text-xs font-bold ${urgency.class} px-2 py-1 rounded-full whitespace-nowrap">${urgency.text}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function autoSchedule() {
+            const unscheduled = tasks.filter(t => !t.completed && !t.scheduled);
+            if (unscheduled.length === 0) {
+                showToast('没有需要规划的任务');
+                return;
+            }
+            unscheduled.sort((a, b) => {
+                const pMap = { urgent: 0, high: 1, medium: 2, low: 3 };
+                return pMap[a.priority] - pMap[b.priority];
+            });
+
+            let currentTime = new Date();
+            currentTime.setHours(Math.max(currentTime.getHours() + 1, 9), 0, 0);
+
+            unscheduled.slice(0, 5).forEach(task => {
+                if (currentTime.getHours() < 22) {
+                    task.deadline = currentTime.toISOString();
+                    task.scheduled = true;
+                    currentTime = new Date(currentTime.getTime() + task.duration * 60000 + 15 * 60000);
+                }
+            });
+            saveTasks();
+            renderAll();
+            showToast('✨ 已自动规划今日任务');
+        }
+
+        function completeTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                task.completed = !task.completed;
+                if (task.completed) task.completedAt = new Date().toISOString();
+                saveTasks();
+                renderAll();
+                if (task.completed) showToast('✓ 任务完成！');
+            }
+        }
+
+        function deleteTask(id) {
+            if (confirm('确定删除这个任务吗？')) {
+                tasks = tasks.filter(t => t.id !== id);
+                saveTasks();
+                renderAll();
+                showToast('任务已删除');
+            }
+        }
+
+        // ==================== 喝水提醒（原有功能）====================
+        function initWater() {
+            updateWaterUI();
+            updateWaterProgress();
+            const today = new Date().toDateString();
+            if (waterData.lastDrink && new Date(waterData.lastDrink).toDateString() !== today) {
+                const yesterday = new Date();
+                yesterday.setDate(yesterday.getDate() - 1);
+                waterData.history[yesterday.toDateString()] = waterData.count;
+                waterData.count = 0;
+                waterData.lastDrink = null;
+                saveWater();
+            }
+        }
+
+        function updateWaterUI() {
+            const toggle = document.getElementById('water-toggle');
+            const knob = toggle.querySelector('div');
+            if (waterData.enabled) {
+                toggle.classList.remove('bg-slate-200');
+                toggle.classList.add('bg-water-500');
+                knob.style.transform = 'translateX(20px)';
+            } else {
+                toggle.classList.add('bg-slate-200');
+                toggle.classList.remove('bg-water-500');
+                knob.style.transform = 'translateX(0)';
+            }
+            document.getElementById('water-count').textContent = waterData.count;
+            updateNextWaterTime();
+        }
+
+        function updateWaterProgress() {
+            const percent = Math.min((waterData.count / waterData.goal) * 100, 100);
+            const circumference = 2 * Math.PI * 28;
+            const offset = circumference - (percent / 100) * circumference;
+            document.getElementById('water-progress').style.strokeDashoffset = offset;
+            document.getElementById('water-percent').textContent = Math.round(percent) + '%';
+            document.getElementById('water-bar').style.width = percent + '%';
+            
+            const badge = document.getElementById('water-badge');
+            if (waterData.count > 0) {
+                badge.textContent = waterData.count;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            const status = document.getElementById('water-status');
+            if (waterData.count >= waterData.goal) {
+                status.textContent = '今日目标已达成！🎉';
+                status.className = 'text-xs text-emerald-600 font-bold';
+            } else if (waterData.count >= waterData.goal * 0.5) {
+                status.textContent = '已完成一半，继续保持 💪';
+                status.className = 'text-xs text-water-600 font-medium';
+            } else {
+                status.textContent = '保持水分充足，大脑更专注 💧';
+                status.className = 'text-xs text-water-600 font-medium';
+            }
+        }
+
+        function updateNextWaterTime() {
+            const el = document.getElementById('next-water-time');
+            if (!waterData.enabled) {
+                el.textContent = '提醒已关闭';
+                return;
+            }
+            if (waterData.nextReminder) {
+                const next = new Date(waterData.nextReminder);
+                el.textContent = `下次提醒: ${next.getHours().toString().padStart(2,'0')}:${next.getMinutes().toString().padStart(2,'0')}`;
+            } else {
+                el.textContent = '下次提醒: 计算中...';
+            }
+        }
+
+        function toggleWaterReminder() {
+            waterData.enabled = !waterData.enabled;
+            if (waterData.enabled) {
+                scheduleNextWater();
+                showToast('💧 喝水提醒已开启');
+            } else {
+                waterData.nextReminder = null;
+                showToast('喝水提醒已关闭');
+            }
+            saveWater();
+            updateWaterUI();
+        }
+
+        function addWater(cups = 1) {
+            waterData.count += cups;
+            waterData.lastDrink = new Date().toISOString();
+            const today = new Date().toDateString();
+            waterData.history[today] = waterData.count;
+            if (waterData.enabled) scheduleNextWater();
+            saveWater();
+            updateWaterUI();
+            updateWaterProgress();
+            
+            if (waterData.count === waterData.goal) {
+                showToast('🎉 恭喜！今日喝水目标达成！');
+            } else {
+                showToast(`💧 已记录 ${waterData.count}/${waterData.goal} 杯`);
+            }
+        }
+
+        function drinkWaterNow() {
+            addWater(1);
+            closeWaterReminder();
+        }
+
+        function snoozeWater() {
+            const next = new Date(Date.now() + 30 * 60000);
+            waterData.nextReminder = next.toISOString();
+            saveWater();
+            updateNextWaterTime();
+            showToast('已延后30分钟提醒');
+        }
+
+        function snoozeWaterReminder() {
+            const next = new Date(Date.now() + 10 * 60000);
+            waterData.nextReminder = next.toISOString();
+            saveWater();
+            updateNextWaterTime();
+            closeWaterReminder();
+            showToast('10分钟后再次提醒');
+        }
+
+        function scheduleNextWater() {
+            const now = new Date();
+            const next = new Date(now.getTime() + waterData.interval * 60000);
+            
+            const quietStart = waterData.quietStart.split(':').map(Number);
+            const quietEnd = waterData.quietEnd.split(':').map(Number);
+            const nextHours = next.getHours();
+            const nextMinutes = next.getMinutes();
+            
+            if (isTimeInRange(nextHours, nextMinutes, quietStart, quietEnd)) {
+                next.setHours(quietEnd[0], quietEnd[1], 0);
+                if (next <= now) next.setDate(next.getDate() + 1);
+            }
+            
+            waterData.nextReminder = next.toISOString();
+            saveWater();
+            updateNextWaterTime();
+        }
+
+        function isTimeInRange(hours, minutes, start, end) {
+            const time = hours * 60 + minutes;
+            const startTime = start[0] * 60 + start[1];
+            const endTime = end[0] * 60 + end[1];
+            if (startTime < endTime) return time >= startTime && time < endTime;
+            return time >= startTime || time < endTime;
+        }
+
+        function checkWaterReminder() {
+            if (!waterData.enabled || !waterData.nextReminder) return;
+            const now = new Date();
+            const next = new Date(waterData.nextReminder);
+            if (now >= next) showWaterReminder();
+        }
+
+        function showWaterReminder() {
+            document.getElementById('water-reminder-amount').textContent = waterData.amount + 'ml';
+            document.getElementById('water-reminder-modal').classList.remove('hidden');
+        }
+
+        function closeWaterReminder() {
+            document.getElementById('water-reminder-modal').classList.add('hidden');
+            if (waterData.enabled) scheduleNextWater();
+        }
+
+        function showWaterSettings() {
+            document.getElementById('water-settings-modal').classList.remove('hidden');
+            tempWaterSettings = { ...waterData };
+            updateWaterSettingsUI();
+        }
+
+        function closeWaterSettings() {
+            document.getElementById('water-settings-modal').classList.add('hidden');
+        }
+
+        function updateWaterSettingsUI() {
+            document.querySelectorAll('.water-interval-btn').forEach(btn => {
+                const interval = parseInt(btn.dataset.interval);
+                if (interval === tempWaterSettings.interval) {
+                    btn.className = 'water-interval-btn py-2.5 rounded-xl water-gradient text-white text-sm font-semibold shadow-lg';
+                } else {
+                    btn.className = 'water-interval-btn py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold hover:bg-water-50 hover:text-water-600';
+                }
+            });
+            
+            document.querySelectorAll('.water-amount-btn').forEach(btn => {
+                const amount = parseInt(btn.dataset.amount);
+                if (amount === tempWaterSettings.amount) {
+                    btn.className = 'water-amount-btn flex-1 py-2.5 rounded-xl water-gradient text-white text-sm font-semibold shadow-lg';
+                } else {
+                    btn.className = 'water-amount-btn flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold hover:bg-water-50 hover:text-water-600';
+                }
+            });
+            
+            document.getElementById('water-goal-slider').value = tempWaterSettings.goal;
+            document.getElementById('water-goal-display').textContent = tempWaterSettings.goal;
+        }
+
+        function setWaterInterval(minutes) {
+            tempWaterSettings.interval = minutes;
+            updateWaterSettingsUI();
+        }
+
+        function setWaterAmount(ml) {
+            tempWaterSettings.amount = ml;
+            updateWaterSettingsUI();
+        }
+
+        function updateWaterGoal(value) {
+            tempWaterSettings.goal = parseInt(value);
+            document.getElementById('water-goal-display').textContent = value;
+        }
+
+        function saveWaterSettings() {
+            waterData.interval = tempWaterSettings.interval;
+            waterData.amount = tempWaterSettings.amount;
+            waterData.goal = tempWaterSettings.goal;
+            waterData.quietStart = document.getElementById('water-quiet-start').value;
+            waterData.quietEnd = document.getElementById('water-quiet-end').value;
+            
+            if (waterData.enabled) scheduleNextWater();
+            saveWater();
+            updateWaterUI();
+            updateWaterProgress();
+            closeWaterSettings();
+            showToast('💧 喝水设置已保存');
+        }
+
+        function saveWater() {
+            localStorage.setItem('flowstate_water', JSON.stringify(waterData));
+        }
+
+        // ==================== 通用功能 ====================
+        function pasteFromClipboard() {
+            navigator.clipboard.readText().then(text => {
+                document.getElementById('task-input').value = text;
+                showToast('已粘贴');
+            }).catch(() => showToast('请手动粘贴'));
+        }
+
+        function formatDate(date) {
+            const now = new Date();
+            const isToday = date.toDateString() === now.toDateString();
+            const isTomorrow = new Date(now.getTime() + 86400000).toDateString() === date.toDateString();
+            const time = `${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;
+            if (isToday) return `今天 ${time}`;
+            if (isTomorrow) return `明天 ${time}`;
+            return `${date.getMonth()+1}月${date.getDate()}日 ${time}`;
+        }
+
+        function getTimeRemaining(date) {
+            const diff = date - new Date();
+            if (diff < 0) return '已逾期';
+            const hours = Math.floor(diff / 3600000);
+            if (hours < 1) return `${Math.floor(diff/60000)}分钟后`;
+            if (hours < 24) return `${hours}小时后`;
+            return `${Math.floor(hours/24)}天后`;
+        }
+
+        function saveTasks() {
+            localStorage.setItem('flowstate_tasks', JSON.stringify(tasks));
+        }
+
+        function renderAll() {
+            renderTimeline();
+            renderMatrix();
+            renderDDL();
+            updateStats();
+        }
+
+        function updateStats() {
+            const completed = tasks.filter(t => t.completed && new Date(t.completedAt).toDateString() === new Date().toDateString()).length;
+            const total = tasks.filter(t => new Date(t.deadline).toDateString() === new Date().toDateString()).length;
+            document.getElementById('completed-count').textContent = completed;
+            document.getElementById('water-total').textContent = waterData.count;
+            document.getElementById('completion-rate').textContent = total === 0 ? '0%' : Math.round((completed/total)*100) + '%';
+            
+            // 渲染周图表
+            const chart = document.getElementById('water-weekly-chart');
+            const days = ['周一','周二','周三','周四','周五','周六','周日'];
+            const today = new Date();
+            let html = '';
+            for (let i=6; i>=0; i--) {
+                const d = new Date(today);
+                d.setDate(d.getDate()-i);
+                const count = waterData.history[d.toDateString()] || 0;
+                const percent = Math.min((count/waterData.goal)*100, 100);
+                const isToday = i===0;
+                html += `
+                    <div class="flex-1 flex flex-col items-center gap-1">
+                        <div class="w-full bg-slate-100 rounded-t-lg relative overflow-hidden" style="height: 80px;">
+                            <div class="absolute bottom-0 left-0 right-0 water-gradient rounded-t-lg transition-all duration-500 ${isToday?'opacity-100':'opacity-60'}" style="height: ${percent}%"></div>
+                        </div>
+                        <span class="text-[10px] text-slate-500">${days[d.getDay()===0?6:d.getDay()-1]}</span>
+                    </div>
+                `;
+            }
+            chart.innerHTML = html;
+        }
+
+        function checkReminders() {
+            const now = new Date();
+            const reminderTasks = tasks.filter(t => {
+                if (t.completed || t.reminded) return false;
+                const d = new Date(t.deadline);
+                const diff = d - now;
+                return (diff > 0 && diff <= 15 * 60000) || (diff < 0 && diff > -5 * 60000);
+            });
+            if (reminderTasks.length > 0) {
+                showToast(`⏰ 任务 "${reminderTasks[0].title}" 即将截止！`);
+                reminderTasks[0].reminded = true;
+                saveTasks();
+            }
+        }
+
+        // ==================== UI交互 ====================
+        function showAddTaskModal() {
+            document.getElementById('add-task-modal').classList.remove('hidden');
+        }
+
+        function closeAddTaskModal() {
+            document.getElementById('add-task-modal').classList.add('hidden');
+            document.getElementById('task-form').reset();
+            const defaultTime = new Date(Date.now() + 3600000);
+            document.getElementById('modal-task-time').value = defaultTime.toISOString().slice(0, 16);
+        }
+
+        function showStats() {
+            document.getElementById('stats-page').classList.remove('hidden');
+            updateStats();
+        }
+
+        function closeStats() {
+            document.getElementById('stats-page').classList.add('hidden');
+        }
+
+        function switchTab(tab) {
+            if (tab === 'today') window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showToast(message) {
+            const existing = document.querySelector('.toast-message');
+            if (existing) existing.remove();
+            const toast = document.createElement('div');
+            toast.className = 'toast-message fixed top-24 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-2xl shadow-2xl z-50 animate-fade-in text-sm font-medium flex items-center gap-2';
+            toast.innerHTML = `<i class="fas fa-info-circle text-water-400"></i>${message}`;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(-50%) translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        // 点击外部关闭
+        document.addEventListener('click', (e) => {
+            if (e.target.id === 'add-task-modal') closeAddTaskModal();
+            if (e.target.id === 'water-settings-modal') closeWaterSettings();
+            if (e.target.id === 'brain-dump-modal') closeBrainDump();
+        });
+    </script>
+</body>
+</html>
